@@ -1,0 +1,603 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-jZj0P1zrkfaI6qrBljcc+jyFKwRYXuaDBVKwNj5Vl6M='; style-src 'unsafe-inline'; connect-src https://api.github.com; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="light dark">
+<title>Mi Agenda</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%232b49c9'/%3E%3Cpath d='M9 17l5 5 9-10' stroke='white' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<style>
+:root{--bg:#f2f4f9;--card:#fff;--ink:#161c2d;--soft:#596178;--line:#cbd1e0;--acc:#2b49c9;--on:#fff;--warn:#9e2a1c;--warnbg:#fce6e2}
+@media (prefers-color-scheme:dark){:root{--bg:#10141f;--card:#1b2130;--ink:#e9ecf5;--soft:#a3abc0;--line:#39425a;--acc:#93a7ff;--on:#10141f;--warn:#ffb4a8;--warnbg:#3a201d}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:720px;margin:0 auto;padding:20px 16px 48px}
+h1{font-size:26px;margin:0}h2{font-size:15px;color:var(--soft);margin:26px 0 8px;font-weight:600}
+p{margin:0}.soft{color:var(--soft)}.small{font-size:14px}.hide{display:none!important}
+button,input,textarea,select{font:inherit;color:inherit}
+button{min-height:48px;padding:8px 16px;border-radius:12px;border:1px solid var(--line);background:transparent;color:var(--acc);font-weight:600;cursor:pointer}
+button.main{background:var(--acc);color:var(--on);border-color:var(--acc)}
+button.danger{color:var(--warn)}
+button:hover{filter:brightness(.97)}
+button:focus-visible,input:focus-visible,textarea:focus-visible,.card:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+input[type=text],input[type=password],input[type=date],input[type=time],textarea{width:100%;min-height:52px;padding:12px 14px;border-radius:14px;border:1px solid var(--line);background:var(--card)}
+textarea{min-height:84px;resize:vertical}
+label{display:block;font-size:14px;color:var(--soft);margin:14px 0 6px}
+.row{display:flex;align-items:center;gap:8px}.row>*{flex:1}.row>.fit{flex:none}
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.top .btns{display:flex;gap:8px}
+.add{margin-top:20px}.add input{border-color:var(--acc);font-size:18px}
+.banner{margin-top:12px;padding:12px 14px;border-radius:14px;background:var(--warnbg);color:var(--warn);font-weight:600}
+.card{display:flex;gap:12px;align-items:center;background:var(--card);border-radius:16px;padding:12px 14px;margin-top:8px;cursor:pointer}
+.card.past{opacity:.6}
+.day{width:48px;text-align:center;font-weight:700;line-height:1.1}.day b{display:block;font-size:26px}.day span{font-size:13px}
+.card .t{font-weight:600;font-size:18px}
+.types{display:flex;flex-wrap:wrap;gap:8px}
+.types button{min-height:44px;border-radius:24px;color:var(--soft)}
+.types button[aria-pressed=true]{color:var(--on);border-color:transparent}
+dialog{width:min(560px,calc(100vw - 24px));max-height:calc(100vh - 24px);overflow:auto;border:0;border-radius:20px;padding:20px;background:var(--bg);color:var(--ink)}
+dialog::backdrop{background:rgba(0,0,0,.5)}
+.rem{background:var(--card);border-radius:14px;padding:10px 14px;margin-top:8px;display:flex;align-items:center;gap:12px}
+.rem div{flex:1}.rem.off .n,.rem.old .n{color:var(--soft)}.rem .at{color:var(--acc);font-size:15px}.rem.off .at,.rem.old .at{color:var(--soft)}
+.rem input{width:24px;height:24px;flex:none}
+.actions{display:flex;gap:8px;margin-top:22px;flex-wrap:wrap}.actions .main{flex:1}
+.err{color:var(--warn);font-weight:600;margin-top:12px}
+.login{max-width:440px;margin:6vh auto 0}
+.check{display:flex;gap:10px;align-items:flex-start;margin-top:14px;color:var(--soft);font-size:14px}.check input{width:22px;height:22px;flex:none;margin:0}
+</style>
+</head>
+<body>
+<main>
+<section id="login" class="login">
+  <h1>Mi Agenda</h1>
+  <p class="soft" style="margin-top:6px">Tu agenda en el navegador. Los datos se descifran aquí, en tu ordenador: GitHub solo guarda datos ilegibles.</p>
+  <form id="f-login" autocomplete="off">
+    <label for="repo">Repositorio de datos</label>
+    <input id="repo" type="text" placeholder="usuario/agenda-datos" autocapitalize="off" spellcheck="false">
+    <label for="token">Token de GitHub</label>
+    <input id="token" type="password" placeholder="github_pat_…" autocapitalize="off" spellcheck="false">
+    <label for="pw">Contraseña de la agenda</label>
+    <input id="pw" type="password" autocomplete="off">
+    <label class="check"><input id="remember" type="checkbox"> <span>Es mi ordenador: recordar el repositorio y el token en este navegador (la contraseña no se guarda nunca).</span></label>
+    <p id="login-err" class="err hide" role="alert"></p>
+    <div class="actions"><button class="main" id="go" type="submit">Entrar</button></div>
+  </form>
+  <p class="soft small" style="margin-top:22px">En un ordenador que no es tuyo, no marques la casilla y cierra la pestaña al terminar. Cuidado con escribir tu contraseña en equipos compartidos.</p>
+</section>
+
+<section id="app" class="hide">
+  <div class="top">
+    <div><h1>Mi Agenda</h1><p id="today" class="soft"></p><p id="status" class="soft small" aria-live="polite"></p></div>
+    <div class="btns"><button id="b-sync" type="button">Sincronizar</button><button id="b-out" type="button">Salir</button></div>
+  </div>
+  <form id="f-add" class="add" autocomplete="off">
+    <input id="phrase" type="text" placeholder="Examen mates viernes 10:00" aria-label="Qué apuntar y cuándo" enterkeyhint="done">
+    <button class="main" type="submit" style="width:100%;margin-top:10px">Apuntar</button>
+  </form>
+  <div id="banner" class="banner hide" role="alert"></div>
+  <div id="list"></div>
+  <button id="b-past" type="button" class="hide" style="margin-top:22px"></button>
+  <p class="soft small" style="margin-top:28px">Los avisos suenan en el móvil. Si cambias algo aquí, el móvil lo recibe en unos minutos, o al abrir la app.</p>
+</section>
+</main>
+
+<dialog id="dlg" aria-labelledby="d-title">
+  <form id="f-edit" autocomplete="off">
+    <h1 id="d-title" style="font-size:22px"></h1>
+    <label for="e-n">Qué es</label><input id="e-n" type="text">
+    <label>Tipo</label><div id="e-types" class="types"></div>
+    <label for="e-date">Día</label><input id="e-date" type="date">
+    <label for="e-time">Hora</label>
+    <div class="row"><input id="e-time" type="time"><label class="check fit" style="margin:0"><input id="e-notime" type="checkbox"> <span>Sin hora</span></label></div>
+    <label for="e-x">Notas</label><textarea id="e-x" placeholder="Temas que entran, dirección…"></textarea>
+    <h2>Avisos</h2>
+    <div id="e-rems"></div>
+    <button id="e-skip" type="button" style="margin-top:10px;width:100%">Ya me acuerdo, quitar los que quedan</button>
+    <p id="e-err" class="err hide" role="alert"></p>
+    <div class="actions"><button class="main" type="submit">Guardar</button><button type="button" id="e-cancel">Cancelar</button><button type="button" id="e-del" class="danger">Borrar</button></div>
+  </form>
+</dialog>
+<script>/* Nucleo de Mi Agenda para la web: cifrado, sincronizacion y lectura de frases.
+   Mismo formato que la app del movil (ver Crypto.java, Merge.java, Parser.java). */
+(function (root) {
+'use strict';
+const ITER = 150000, TOMB = 90 * 86400000;
+const enc = new TextEncoder(), dec = new TextDecoder();
+
+/* ---------- cifrado ---------- */
+const b64 = u => { let s = ''; for (const x of u) s += String.fromCharCode(x); return btoa(s); };
+const unb64 = s => Uint8Array.from(atob(s.replace(/\s/g, '')), c => c.charCodeAt(0));
+class WrongKey extends Error { constructor(m) { super(m); this.name = 'WrongKey'; } }
+class Auth extends Error { constructor(m) { super(m); this.name = 'Auth'; } }
+class Conflict extends Error { constructor() { super('conflicto'); this.name = 'Conflict'; } }
+
+async function derive(pw, salt, iter) {
+  const km = await crypto.subtle.importKey('raw', enc.encode(pw.normalize('NFC')), 'PBKDF2', false, ['deriveBits']);
+  return new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations: iter }, km, 256));
+}
+async function seal(key, salt, iter, plain) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const k = await crypto.subtle.importKey('raw', key, 'AES-GCM', false, ['encrypt']);
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv, tagLength: 128 }, k, plain));
+  return JSON.stringify({ v: 1, i: iter, s: b64(salt), n: b64(iv), c: b64(ct) });
+}
+async function open(env, key) {
+  if (env.v !== 1) throw new WrongKey('version');
+  const k = await crypto.subtle.importKey('raw', key, 'AES-GCM', false, ['decrypt']);
+  try { return new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(env.n), tagLength: 128 }, k, unb64(env.c))); }
+  catch (e) { throw new WrongKey('contrasena'); }
+}
+
+/* ---------- GitHub ---------- */
+function cleanRepo(s) {
+  s = s.trim().replace(/^https?:\/\/github\.com\//, '').replace(/\.git$/, '').replace(/\/+$/, '');
+  return /^[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+$/.test(s) ? s : null;
+}
+class Gh {
+  constructor(repo, token, base) { this.repo = repo; this.token = token; this.base = base || 'https://api.github.com'; this.path = 'agenda.enc'; }
+  h() { return { Authorization: 'Bearer ' + this.token, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' }; }
+  check(code, body) {
+    if (code === 401) throw new Auth('El token no vale o ha caducado');
+    if (code === 403 || code === 429) {
+      if (/rate limit/i.test(body)) throw new Error('GitHub pide esperar un rato');
+      throw new Auth('El token no tiene permiso para este repositorio');
+    }
+    if (code === 404) throw new Auth('No encuentro el repositorio o el token no llega a él');
+    if (code < 200 || code >= 300) throw new Error('GitHub respondió ' + code);
+  }
+  async get() {
+    const r = await fetch(`${this.base}/repos/${this.repo}/contents/${this.path}`, { headers: this.h(), cache: 'no-store' });
+    const body = await r.text();
+    if (r.status === 404 && /Not Found|empty/.test(body)) {
+      const q = await fetch(`${this.base}/repos/${this.repo}`, { headers: this.h(), cache: 'no-store' });
+      if (q.status === 200) return null;
+    }
+    this.check(r.status, body);
+    const o = JSON.parse(body);
+    return { sha: o.sha, text: dec.decode(unb64(o.content)) };
+  }
+  async put(text, sha) {
+    const body = { message: 'sync', content: b64(enc.encode(text)) };
+    if (sha) body.sha = sha;
+    const r = await fetch(`${this.base}/repos/${this.repo}/contents/${this.path}`,
+      { method: 'PUT', headers: { ...this.h(), 'Content-Type': 'application/json' }, body: JSON.stringify(body), cache: 'no-store' });
+    const t = await r.text();
+    if (r.status === 409 || r.status === 422) throw new Conflict();
+    this.check(r.status, t);
+  }
+}
+
+/* ---------- datos y fusion ---------- */
+const bool = (v, d) => v === undefined || v === null ? d : !!v;
+function sig(e) {
+  let s = [e.u, !!e.del, e.t, e.n, e.x, e.y, e.m, e.d, e.h].join('|');
+  for (const r of e.r || []) s += '|' + [!!r.a, r.d, r.h, r.l, bool(r.s, true), bool(r.v, true), bool(r.o, true), !!r.z].join(',');
+  return s;
+}
+function merge(loc, rem, now) {
+  const L = new Map(loc.e.map(e => [e.u, e])), R = new Map(rem.e.map(e => [e.u, e]));
+  const out = [], adopted = new Set(); let localChanged = false, remoteChanged = false, cfgAdopted = false;
+  for (const u of new Set([...L.keys(), ...R.keys()])) {
+    let l = L.get(u), r = R.get(u), from;
+    if (!r) from = false; else if (!l) from = true;
+    else if (r.mo !== l.mo) from = r.mo > l.mo;
+    else from = sig(l) !== sig(r) && sig(r) > sig(l);
+    let w = from ? r : l;
+    if (w.del && w.mo < now - TOMB) { if (l && l.del) localChanged = true; if (r && r.del) remoteChanged = true; continue; }
+    if (from) {
+      if (!l || sig(l) !== sig(r) || l.mo !== r.mo) { localChanged = true; adopted.add(u); }
+      if (l && sig(l) === sig(r)) { w = l; w.mo = Math.max(l.mo, r.mo); }
+    } else if (!r || sig(r) !== sig(l) || r.mo !== l.mo) remoteChanged = true;
+    out.push(w);
+  }
+  let cfg, cm;
+  if (rem.cm > loc.cm) { cfg = rem.cfg; cm = rem.cm; localChanged = true; cfgAdopted = true; }
+  else { cfg = loc.cfg; cm = loc.cm; if (loc.cm > rem.cm) remoteChanged = true; }
+  return { data: { v: 1, cfg, cm, e: out }, localChanged, remoteChanged, adopted, cfgAdopted };
+}
+const norm0 = d => ({ v: 1, cfg: d.cfg || {}, cm: d.cm || 0, e: (d.e || []).filter(e => e.u) });
+
+async function setup(gh, password) {
+  const f = await gh.get();
+  if (!f) throw new Error('Aún no hay datos en el repositorio. Conecta primero la app del móvil.');
+  const env = JSON.parse(f.text), salt = unb64(env.s), iter = env.i, key = await derive(password, salt, iter);
+  await open(env, key);
+  return { salt, iter, key };
+}
+async function run(gh, c, local, now) {
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const f = await gh.get();
+    let remote = norm0({});
+    if (f) {
+      const env = JSON.parse(f.text);
+      if (b64(c.salt) !== env.s) throw new WrongKey('sal');
+      remote = norm0(JSON.parse(dec.decode(await open(env, c.key))));
+    }
+    const m = merge(local.read(), remote, now);
+    if (m.localChanged) local.write(m.data, m.adopted, m.cfgAdopted);
+    if (!m.remoteChanged && f) return;
+    if (!m.remoteChanged && !m.data.e.length && !m.data.cm) return;
+    try { await gh.put(await seal(c.key, c.salt, c.iter, enc.encode(JSON.stringify(m.data))), f ? f.sha : null); return; }
+    catch (e) { if (!(e instanceof Conflict)) throw e; }
+  }
+  throw new Error('No se pudo sincronizar (conflictos seguidos)');
+}
+
+/* ---------- avisos ---------- */
+const hm = min => Math.floor(min / 60) + ':' + String(min % 60).padStart(2, '0');
+function remAt(e, r) {
+  if (r.a && e.h >= 0) return new Date(e.y, e.m, e.d, Math.floor(e.h / 60), e.h % 60).getTime() - r.l * 60000;
+  return new Date(e.y, e.m, e.d - r.d, Math.floor(r.h / 60), r.h % 60).getTime();
+}
+function defaultRems(cfg) {
+  const g = (k, d) => cfg && cfg[k] !== undefined ? cfg[k] : d, out = [];
+  for (let d = 3; d >= 0; d--) {
+    const force = d === 0 && !!g('siosi', false);
+    out.push({ a: d === 0, d, h: d === 0 ? g('sinhora', 480) : g('hora', 1020), l: g('antes', 60),
+      s: force ? true : d === 0 ? g('asuena', true) : g('nsuena', true), v: d === 0 ? g('avibra', true) : g('nvibra', true), o: true, z: force });
+  }
+  return out;
+}
+const pending = (e, r, now) => r.o !== false && remAt(e, r) > now;
+const startOf = e => new Date(e.y, e.m, e.d, e.h < 0 ? 0 : Math.floor(e.h / 60), e.h < 0 ? 0 : e.h % 60).getTime();
+const isPast = (e, now) => e.h >= 0 ? startOf(e) < now : new Date(e.y, e.m, e.d + 1).getTime() <= now;
+const daysLeft = (e, now) => { const a = new Date(now); return Math.round((Date.UTC(e.y, e.m, e.d) - Date.UTC(a.getFullYear(), a.getMonth(), a.getDate())) / 86400000); };
+
+/* ---------- frases ---------- */
+const OTRO = 4;
+const NUM = 'una|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce', NUMS = NUM.split('|');
+const MES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+const MESES = 'enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre|ene|feb|mar|abr|may|jun|jul|ago|sept|sep|oct|nov|dic';
+const DIAS = 'domingo|lunes|martes|miercoles|jueves|viernes|sabado';
+const QUAL = '(?:\\s*(am|pm)\\b|\\s+(?:de|por)\\s+la\\s+(manana|tarde|noche|madrugada)\\b)?';
+
+function norm(s) {
+  let o = '';
+  for (const ch of s) {
+    const d = ch.toLowerCase().normalize('NFD');
+    o += d.length > 1 && /[\u0300-\u036f]/.test(d[1]) ? d[0] : ch.toLowerCase();
+  }
+  return o;
+}
+const has = (s, w) => new RegExp('\\b(?:' + w + ')\\b').test(s);
+function typeOf(s) {
+  s = norm(s);
+  if (has(s, 'dentista|ortodon\\w*|muelas?|brackets?|empaste|dentales?|dental')) return 1;
+  if (has(s, 'examen|examenes|control|parcial|test|prueba|recuperacion|selectividad|pau|ebau|evau')) return 2;
+  if (has(s, 'trabajo|trabajos|deberes|entrega|entregar|proyecto|redaccion|exposicion|presentacion|practica|ejercicios|resumen')) return 3;
+  if (has(s, 'medic[oa]|doctora?|pediatra|hospital|analitica|analisis|vacuna\\w*|fisio\\w*|psicolog[oa]|psiquiatra|ambulatorio|oculista|dermatolog[oa]|traumatolog[oa]|radiografia|revision|consulta')) return 0;
+  return OTRO;
+}
+const num = s => { const i = NUMS.indexOf(s); return i >= 0 ? i + 1 : parseInt(s, 10); };
+const valid = (y, m, d) => m >= 0 && m <= 11 && d >= 1 && d <= new Date(y, m + 1, 0).getDate();
+const day12 = ms => { const t = new Date(ms); return new Date(t.getFullYear(), t.getMonth(), t.getDate(), 12); };
+function addMonths(t, k) {
+  const d = t.getDate(); t.setDate(1); t.setMonth(t.getMonth() + k);
+  t.setDate(Math.min(d, new Date(t.getFullYear(), t.getMonth() + 1, 0).getDate()));
+}
+
+class P {
+  constructor(text, now) { this.o = text; this.n = norm(text); this.now = now; this.r = { title: '', type: OTRO, hasDate: false, y: 0, m: 0, d: 0, minute: -1 }; }
+  find(re) { return new RegExp(re).exec(this.n); }
+  cut(m) { const a = m.index, b = a + m[0].length, sp = ' '.repeat(b - a); this.n = this.n.slice(0, a) + sp + this.n.slice(b); this.o = this.o.slice(0, a) + sp + this.o.slice(b); }
+  set(y, m, d) { Object.assign(this.r, { hasDate: true, y, m, d }); }
+  setD(c) { this.set(c.getFullYear(), c.getMonth(), c.getDate()); }
+
+  time() {
+    const r = this.r; let h = -1, min = 0, ap = null, part = null, zero = false, m;
+    m = this.find('\\b(?:a\\s+las?\\s+|las\\s+)?(\\d{1,2})[:h](\\d{2})\\s*h?\\b' + QUAL) || this.find('\\b(?:a\\s+)?las?\\s+(\\d{1,2})[.,](\\d{2})\\s*h?\\b' + QUAL);
+    if (m) { h = +m[1]; min = +m[2]; zero = m[1].startsWith('0'); ap = m[3] || null; part = m[4] || null; }
+    else if ((m = this.find('\\ba\\s+las?\\s+(\\d{1,2}|' + NUM + ')\\b(?:\\s+(y|menos)\\s+(media|cuarto|veinte|diez|cinco|\\d{1,2})\\b)?(?:\\s*(?:horas|h)\\b)?' + QUAL))) {
+      h = num(m[1]); zero = m[1].startsWith('0');
+      if (m[2]) {
+        const f = m[3], v = f === 'media' ? 30 : f === 'cuarto' ? 15 : f === 'veinte' ? 20 : num(f);
+        if (m[2] === 'y') min = v; else { h = h === 0 ? 23 : h - 1; min = 60 - v; if (h === 0) h = 12; }
+      }
+      ap = m[4] || null; part = m[5] || null;
+    } else if ((m = this.find('\\b(\\d{1,2})\\s*(am|pm)\\b'))) { h = +m[1]; ap = m[2]; }
+    else if ((m = this.find('\\b(?<!en )(\\d{1,2})\\s*(?:horas|h)\\b' + QUAL))) { h = +m[1]; ap = m[2] || null; part = m[3] || null; }
+    else if ((m = this.find('\\b(\\d{1,2})\\s+(?:de|por)\\s+la\\s+(manana|tarde|noche|madrugada)\\b'))) { h = +m[1]; part = m[2]; }
+    else if ((m = this.find('\\bal?\\s+mediodia\\b'))) { h = 12; part = 'mediodia'; }
+    if (h > 23 || min > 59) return;
+    if (h >= 0) this.cut(m);
+    if (!part && !ap) {
+      let q = this.find('\\b(?:por|de|a)\\s+la\\s+(manana|tarde|noche)\\b');
+      if (q) { part = q[1]; this.cut(q); }
+      else if ((q = this.find('\\besta\\s+(manana|tarde|noche)\\b'))) part = q[1];
+    }
+    if (h < 0) return;
+    if (ap === 'pm' || part === 'tarde') { if (h < 12) h += 12; }
+    else if (part === 'noche') { if (h === 12) h = 0; else if (h < 12 && h >= 5) h += 12; }
+    else if (ap === 'am' || part === 'madrugada') { if (h === 12) h = 0; }
+    else if (!part && !zero && h >= 1 && h <= 7) h += 12;
+    r.minute = h * 60 + min;
+  }
+
+  noYear(t, m, d) {
+    for (let y = t.getFullYear(), i = 0; i < 5; i++, y++) {
+      if (!valid(y, m, d)) continue;
+      const c = new Date(y, m, d, 12);
+      if (!(c < t)) { this.setD(c); return true; }
+    }
+    return false;
+  }
+  onlyDay(t, d) {
+    let y = t.getFullYear(), m = t.getMonth();
+    for (let i = 0; i < 4; i++) {
+      if (valid(y, m, d) && (i > 0 || d >= t.getDate())) { this.set(y, m, d); return true; }
+      if (++m > 11) { m = 0; y++; }
+    }
+    return false;
+  }
+
+  date() {
+    const r = this.r, t = day12(this.now); let m;
+    const pre = '(?:\\b(?:el|este|para el|dia)\\s+)*', wd = '(?:(?:' + DIAS + ')\\s*,?\\s+)?(?:(?:el|dia)\\s+)*';
+    if ((m = this.find(pre + wd + '\\b(\\d{1,2})\\s*[/-]\\s*(\\d{1,2})(?:\\s*[/-]\\s*(\\d{4}|\\d{2}))?\\b'))) {
+      const d = +m[1], mo = +m[2] - 1;
+      if (m[3]) { let y = +m[3]; if (y < 100) y += 2000; if (valid(y, mo, d)) { this.set(y, mo, d); this.cut(m); return; } }
+      else if (this.noYear(t, mo, d)) { this.cut(m); return; }
+    }
+    if ((m = this.find(pre + wd + '\\b(\\d{1,2}|uno)\\s+(?:de\\s+)?(' + MESES + ')\\b(?:\\s+(?:de|del)?\\s*(\\d{4})\\b)?'))) {
+      const d = m[1] === 'uno' ? 1 : +m[1], k = m[2].startsWith('set') ? 'sep' : m[2].slice(0, 3), mo = MES.indexOf(k);
+      if (m[3]) { const y = +m[3]; if (valid(y, mo, d)) { this.set(y, mo, d); this.cut(m); return; } }
+      else if (this.noYear(t, mo, d)) { this.cut(m); return; }
+    }
+    if ((m = this.find('\\bpasado\\s+manana\\b'))) { t.setDate(t.getDate() + 2); this.setD(t); this.cut(m); return; }
+    if ((m = this.find('\\b(?:en|dentro\\s+de)\\s+(\\d{1,3}|un|' + NUM + ')\\s+(dias?|semanas?|mes|meses)\\b'))) {
+      const k = m[1] === 'un' ? 1 : num(m[1]), u = m[2];
+      if (u.startsWith('d')) t.setDate(t.getDate() + k); else if (u.startsWith('s')) t.setDate(t.getDate() + 7 * k); else addMonths(t, k);
+      this.setD(t); this.cut(m); return;
+    }
+    if ((m = this.find('\\b(?:el\\s+|este\\s+|proximo\\s+)*(' + DIAS + ')\\b(\\s*,?\\s+(?:dia\\s+)?(\\d{1,2})\\b(?!\\s*[:/]))?'))) {
+      const w = DIAS.split('|').indexOf(m[1]);
+      if (m[3]) {
+        const k = +m[3], x = new P('', this.now);
+        if (x.onlyDay(t, k)) {
+          const c = new Date(x.r.y, x.r.m, x.r.d, 12);
+          if (c.getDay() === w || r.minute >= 0 || k > 23) { this.setD(c); this.cut(m); return; }
+        }
+        if (r.minute < 0 && k <= 23) r.minute = (k >= 1 && k <= 7 && !m[3].startsWith('0') ? k + 12 : k) * 60;
+      }
+      this.cut(m);
+      let s = this.find('\\b(?:de\\s+)?la\\s+(?:semana\\s+que\\s+viene|proxima\\s+semana|semana\\s+proxima)\\b');
+      if (s) { this.cut(s); t.setDate(t.getDate() + 7 - (t.getDay() + 6) % 7); t.setDate(t.getDate() + (w + 6) % 7); }
+      else {
+        const k = (w - t.getDay() + 7) % 7;
+        t.setDate(t.getDate() + (k === 0 ? 7 : k));
+        if ((s = this.find('\\b(?:que\\s+viene|proximo)\\b'))) this.cut(s);
+      }
+      this.setD(t); return;
+    }
+    if ((m = this.find('\\bmanana\\b'))) { t.setDate(t.getDate() + 1); this.setD(t); this.cut(m); return; }
+    if ((m = this.find('\\b(?:hoy|esta\\s+(?:tarde|noche|manana))\\b'))) { this.setD(t); this.cut(m); return; }
+    if ((m = this.find('\\b(?:el\\s+)?dia\\s+(\\d{1,2})\\b') || this.find('\\bel\\s+(\\d{1,2})\\b'))) { if (this.onlyDay(t, +m[1])) this.cut(m); }
+  }
+}
+function title(s) {
+  s = s.replace(/\s+/g, ' ').trim();
+  let p;
+  do {
+    p = s;
+    s = s.replace(/^(apunta(me)?|recu[eé]rdame|recordar|tengo|que|un|una|el|la|para|de|,|\.|-)(\s+|$)/i, '');
+    s = s.replace(/(^|\s+)(el|la|las|los|a|de|del|para|en|por|con|y|es|,|\.|-)$/i, '');
+    s = s.replace(/[\s,;.\-]+$/, '').trim();
+  } while (p !== s);
+  s = s.replace(/\s+,/g, ',');
+  return s ? s[0].toUpperCase() + s.slice(1) : s;
+}
+function parse(text, now) {
+  text = text.replace(/\n/g, ' ').trim();
+  const p = new P(text, now);
+  p.r.type = typeOf(text);
+  p.time(); p.date();
+  p.r.title = title(p.o);
+  return p.r;
+}
+
+const api = { ITER, derive, seal, open, setup, run, merge, sig, Gh, cleanRepo, WrongKey, Auth, Conflict, b64, unb64,
+  hm, remAt, defaultRems, pending, startOf, isPast, daysLeft, parse, typeOf };
+if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Agenda = api;
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+/* Interfaz de la web. Usa Agenda (core.js). Todo texto de usuario se pone con textContent. */
+(function () {
+'use strict';
+const A = Agenda, $ = id => document.getElementById(id);
+const API = 'https://api.github.com'; /*API*/
+const D = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+const M = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+const MC = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'], DC = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
+const TIPO = ['Médico', 'Dentista', 'Examen', 'Trabajo', 'Otro'];
+const dark = matchMedia('(prefers-color-scheme: dark)');
+const col = t => (dark.matches ? ['#ff8fa1', '#5fd0de', '#ffb463', '#bda2ff', '#aeb8cf'] : ['#c4314b', '#0b7f8e', '#b45300', '#6a41c8', '#56617a'])[t] || '#56617a';
+
+let gh = null, conf = null, state = { v: 1, cfg: {}, cm: 0, e: [] }, chain = Promise.resolve(), lastSync = 0, lastErr = null, showPast = false, draft = null, isNew = false, timer = null;
+const local = { read: () => JSON.parse(JSON.stringify(state)), write: d => { state = JSON.parse(JSON.stringify(d)); } };
+
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
+const cap = s => s ? s[0].toUpperCase() + s.slice(1) : s;
+const pad = n => String(n).padStart(2, '0');
+function dateTxt(y, m, d) { const w = D[new Date(y, m, d).getDay()]; return `${w} ${d} de ${M[m]}` + (y === new Date().getFullYear() ? '' : ' de ' + y); }
+function atTxt(ms) { const t = new Date(ms); return `${DC[t.getDay()]} ${t.getDate()} ${MC[t.getMonth()]}, ${A.hm(t.getHours() * 60 + t.getMinutes())}`; }
+const left = k => k < 0 ? 'ya pasó' : k === 0 ? 'es hoy' : k === 1 ? 'es mañana' : 'faltan ' + k + ' días';
+const lead = m => m === 0 ? 'A la hora exacta' : m < 60 ? m + ' minutos antes' : m === 60 ? '1 hora antes' : (m / 60) + ' horas antes';
+const remName = (e, r) => r.a ? (e.h >= 0 ? 'Alarma, ' + lead(r.l).toLowerCase() : 'Alarma, el mismo día') : r.d === 1 ? '1 día antes' : r.d + ' días antes';
+const live = () => state.e.filter(e => !e.del).sort((a, b) => A.startOf(a) - A.startOf(b));
+
+/* ---------- sincronizacion (en cola, de una en una) ---------- */
+const queue = f => (chain = chain.then(f).catch(e => { console.error(e); }));
+function why(e) {
+  if (e.name === 'WrongKey') return 'La contraseña ya no coincide con los datos';
+  if (e.name === 'Auth') return e.message;
+  if (e instanceof TypeError) return 'Sin conexión';
+  return e.message || 'Error al sincronizar';
+}
+async function doSync() {
+  if (!conf) return;
+  status('Sincronizando…');
+  try { await A.run(gh, conf, local, Date.now()); lastSync = Date.now(); lastErr = null; }
+  catch (e) { lastErr = why(e); }
+  render();
+}
+const sync = () => queue(doSync);
+const mutate = fn => queue(async () => { fn(state); render(); await doSync(); });
+
+/* ---------- pantalla principal ---------- */
+function status(t) { const s = $('status'); s.textContent = t; s.style.color = lastErr && t === lastErr ? 'var(--warn)' : ''; }
+function render() {
+  const now = Date.now(), n = new Date();
+  $('today').textContent = `Hoy, ${D[n.getDay()]} ${n.getDate()} de ${M[n.getMonth()]}`;
+  status(lastErr ? 'Sin sincronizar: ' + lastErr : lastSync ? 'Sincronizada: ' + atTxt(lastSync) : 'Sincronizando…');
+  if (lastErr) { $('status').style.color = 'var(--warn)'; }
+  const b = $('banner');
+  if (lastErr && /token|contraseña/i.test(lastErr)) { b.textContent = lastErr + '. Sal y vuelve a entrar.'; b.classList.remove('hide'); } else b.classList.add('hide');
+  const list = $('list'); list.textContent = '';
+  const evs = live(); let group = '', k = 0, past = 0;
+  for (const e of evs) {
+    if (A.isPast(e, now)) { past++; continue; }
+    const dl = A.daysLeft(e, now);
+    const g = dl <= 0 ? 'Hoy' : dl === 1 ? 'Mañana' : dl <= 7 ? 'En los próximos 7 días' : cap(M[e.m]) + (e.y === n.getFullYear() ? '' : ' ' + e.y);
+    if (g !== group) { group = g; list.appendChild(el('h2', '', g)); }
+    list.appendChild(card(e, now)); k++;
+  }
+  if (!k) list.appendChild(el('p', 'soft', 'No tienes nada apuntado. Escribe arriba qué es y cuándo, por ejemplo «dentista el 4 a las 17:00».'));
+  const bp = $('b-past');
+  bp.classList.toggle('hide', !past);
+  bp.textContent = showPast ? 'Ocultar lo que ya pasó' : `Ver lo que ya pasó (${past})`;
+  if (showPast) { list.appendChild(el('h2', '', 'Ya pasó')); for (const e of evs.slice().reverse()) if (A.isPast(e, now)) list.appendChild(card(e, now)); }
+}
+function card(e, now) {
+  const c = el('div', 'card' + (A.isPast(e, now) ? ' past' : '')); c.tabIndex = 0; c.setAttribute('role', 'button');
+  const day = el('div', 'day'); day.style.color = col(e.t); day.append(el('b', '', String(e.d)), el('span', '', MC[e.m]));
+  const t = el('div'); t.style.flex = '1';
+  t.appendChild(el('div', 't', e.n));
+  t.appendChild(el('div', '', (e.h >= 0 ? A.hm(e.h) + ' · ' : '') + cap(left(A.daysLeft(e, now)))));
+  if (e.x) { const x = el('div', 'soft small', e.x); x.style.cssText = 'overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical'; t.appendChild(x); }
+  if (!A.isPast(e, now)) {
+    const nx = (e.r || []).filter(r => A.pending(e, r, now)).map(r => A.remAt(e, r)).sort((a, b) => a - b)[0];
+    t.appendChild(el('div', 'soft small', nx ? 'Aviso: ' + atTxt(nx) : 'Sin más avisos'));
+  }
+  c.append(day, t);
+  c.addEventListener('click', () => edit(e, false));
+  c.addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); edit(e, false); } });
+  return c;
+}
+
+/* ---------- ventana de edicion ---------- */
+const dlg = $('dlg');
+function edit(e, nuevo) {
+  isNew = nuevo; draft = JSON.parse(JSON.stringify(e));
+  $('d-title').textContent = nuevo ? '¿Lo apunto así?' : 'Detalles';
+  $('e-n').value = draft.n || '';
+  $('e-date').value = draft.y ? `${draft.y}-${pad(draft.m + 1)}-${pad(draft.d)}` : '';
+  $('e-notime').checked = draft.h < 0;
+  $('e-time').value = draft.h >= 0 ? `${pad(Math.floor(draft.h / 60))}:${pad(draft.h % 60)}` : '10:00';
+  $('e-time').disabled = draft.h < 0;
+  $('e-x').value = draft.x || '';
+  $('e-del').classList.toggle('hide', nuevo);
+  $('e-err').classList.add('hide');
+  types(); rems();
+  if (!dlg.open) dlg.showModal();
+  if (nuevo) $('e-n').focus();
+}
+function types() {
+  const w = $('e-types'); w.textContent = '';
+  TIPO.forEach((n, i) => {
+    const b = el('button', '', n); b.type = 'button'; b.setAttribute('aria-pressed', String(draft.t === i));
+    if (draft.t === i) b.style.background = col(i);
+    b.addEventListener('click', () => { draft.t = i; types(); });
+    w.appendChild(b);
+  });
+}
+function readWhen() {
+  const v = $('e-date').value;
+  if (v) { const p = v.split('-').map(Number); draft.y = p[0]; draft.m = p[1] - 1; draft.d = p[2]; }
+  if ($('e-notime').checked || !$('e-time').value) draft.h = -1;
+  else { const t = $('e-time').value.split(':').map(Number); draft.h = t[0] * 60 + t[1]; }
+}
+function rems() {
+  readWhen();
+  const w = $('e-rems'); w.textContent = '';
+  const now = Date.now();
+  if (!draft.y) { w.appendChild(el('p', 'soft small', 'Cuando elijas el día verás aquí los avisos.')); $('e-skip').classList.add('hide'); return; }
+  (draft.r || []).forEach(r => {
+    const at = A.remAt(draft, r), old = at <= now, on = r.o !== false;
+    const row = el('div', 'rem' + (old ? ' old' : on ? '' : ' off'));
+    const box = el('input'); box.type = 'checkbox'; box.checked = on; box.disabled = old; box.setAttribute('aria-label', remName(draft, r));
+    box.addEventListener('change', () => { r.o = box.checked; rems(); });
+    const t = el('div'); t.append(el('div', 'n', remName(draft, r)), el('div', 'at', cap(atTxt(at)) + (old ? ' (ya pasó)' : '')));
+    row.append(box, t); w.appendChild(row);
+  });
+  $('e-skip').classList.toggle('hide', !(draft.r || []).some(r => r.o !== false && A.remAt(draft, r) > now));
+}
+for (const id of ['e-date', 'e-time']) $(id).addEventListener('change', rems);
+$('e-notime').addEventListener('change', () => { $('e-time').disabled = $('e-notime').checked; rems(); });
+$('e-skip').addEventListener('click', () => { const now = Date.now(); (draft.r || []).forEach(r => { if (A.remAt(draft, r) > now) r.o = false; }); rems(); });
+$('e-cancel').addEventListener('click', () => dlg.close());
+$('f-edit').addEventListener('submit', ev => {
+  ev.preventDefault(); readWhen();
+  const err = m => { $('e-err').textContent = m; $('e-err').classList.remove('hide'); };
+  const n = $('e-n').value.trim();
+  if (!n) return err('Pon qué es');
+  if (!draft.y) return err('Elige el día');
+  if (isNew && A.isPast(draft, Date.now())) return err('Ese día u hora ya ha pasado');
+  draft.n = n; draft.x = $('e-x').value.trim(); draft.mo = Date.now();
+  const d = JSON.parse(JSON.stringify(draft)); dlg.close();
+  mutate(s => { const i = s.e.findIndex(x => x.u === d.u); if (i >= 0) s.e[i] = d; else s.e.push(d); });
+});
+$('e-del').addEventListener('click', () => {
+  if (!confirm('¿Borrar «' + draft.n + '»? También se quitan sus avisos.')) return;
+  const u = draft.u; dlg.close();
+  mutate(s => { const e = s.e.find(x => x.u === u); if (e) { e.del = true; e.mo = Date.now(); e.n = ''; e.x = ''; e.r = []; } });
+});
+
+/* ---------- apuntar con una frase ---------- */
+$('f-add').addEventListener('submit', ev => {
+  ev.preventDefault();
+  const text = $('phrase').value.trim();
+  if (!text) { $('phrase').focus(); return; }
+  const r = A.parse(text, Date.now());
+  $('phrase').value = '';
+  edit({ u: crypto.randomUUID(), mo: 0, t: r.type, n: r.title || (r.type === 4 ? text : TIPO[r.type]), x: '', y: r.hasDate ? r.y : 0, m: r.m, d: r.d, h: r.minute, r: A.defaultRems(state.cfg) }, true);
+});
+$('b-past').addEventListener('click', () => { showPast = !showPast; render(); });
+$('b-sync').addEventListener('click', () => sync());
+
+/* ---------- entrar y salir ---------- */
+const KEEP = 'agenda-conexion';
+try { const k = JSON.parse(localStorage.getItem(KEEP) || 'null'); if (k) { $('repo').value = k.repo || ''; $('token').value = k.token || ''; $('remember').checked = true; } } catch (e) { }
+function loginErr(m) { const e = $('login-err'); e.textContent = m; e.classList.remove('hide'); }
+$('f-login').addEventListener('submit', async ev => {
+  ev.preventDefault();
+  const repo = A.cleanRepo($('repo').value), token = $('token').value.trim(), pw = $('pw').value;
+  $('login-err').classList.add('hide');
+  if (!repo) return loginErr('Escribe el repositorio así: usuario/agenda-datos');
+  if (!token) return loginErr('Falta el token');
+  if (!pw) return loginErr('Falta la contraseña de la agenda');
+  const go = $('go'); go.disabled = true; go.textContent = 'Entrando…';
+  try {
+    const g = new A.Gh(repo, token, API), c = await A.setup(g, pw);
+    gh = g; conf = c; $('pw').value = '';
+    try { if ($('remember').checked) localStorage.setItem(KEEP, JSON.stringify({ repo, token })); else localStorage.removeItem(KEEP); } catch (e) { }
+    $('login').classList.add('hide'); $('app').classList.remove('hide');
+    lastErr = null; lastSync = 0; render(); sync();
+    timer = setInterval(() => { if (!document.hidden) sync(); }, 60000);
+  } catch (e) {
+    loginErr(e.name === 'WrongKey' ? 'Esa contraseña no abre los datos' : why(e));
+  } finally { go.disabled = false; go.textContent = 'Entrar'; }
+});
+$('b-out').addEventListener('click', () => {
+  clearInterval(timer); gh = conf = null; state = { v: 1, cfg: {}, cm: 0, e: [] };
+  try { localStorage.removeItem(KEEP); } catch (e) { }
+  $('repo').value = $('token').value = $('pw').value = ''; $('remember').checked = false;
+  $('app').classList.add('hide'); $('login').classList.remove('hide'); $('list').textContent = '';
+});
+document.addEventListener('visibilitychange', () => { if (!document.hidden && conf) sync(); });
+dark.addEventListener('change', () => { if (conf) render(); });
+})();
+</script>
+</body>
+</html>
